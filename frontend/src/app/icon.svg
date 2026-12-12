@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bh-bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981" />
+      <stop offset="100%" stop-color="#047857" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#bh-bg)" />
+  <!-- Shuttlecock feathers -->
+  <path
+    d="M22 14L44 26L34 40L16 26L22 14Z"
+    fill="#FFFFFF"
+    fill-opacity="0.95"
+  />
+  <path
+    d="M22 14L31 35M29 18L36 37M37 22L40 34"
+    stroke="#059669"
+    stroke-width="2"
+    stroke-linecap="round"
+  />
+  <!-- Cork base -->
+  <circle cx="43" cy="43" r="7.5" fill="#FFFFFF" />
+  <path
+    d="M36.5 38.5L47.5 47.5"
+    stroke="#10B981"
+    stroke-width="2"
+    stroke-linecap="round"
+  />
+</svg>
