@@ -76,6 +76,8 @@ DATABASES = {
         "PASSWORD": "" if DB_TRUSTED else os.getenv("DB_PASSWORD", ""),
         "PORT": os.getenv("DB_PORT", ""),
         "OPTIONS": db_options,
+        "CONN_MAX_AGE": int(os.getenv("DB_CONN_MAX_AGE", "60")),
+        "CONN_HEALTH_CHECKS": True,
     }
 }
 
