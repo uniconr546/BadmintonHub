@@ -1,14 +1,43 @@
+import json
 import logging
+from urllib import error as urllib_error
+from urllib import request as urllib_request
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 
 logger = logging.getLogger(__name__)
 
 
-def send_otp_email(user, otp_code, purpose):
-    if not settings.EMAIL_HOST_USER or not settings.EMAIL_HOST_PASSWORD:
-        raise RuntimeError("May chu chua cau hinh EMAIL_HOST_USER hoac EMAIL_HOST_PASSWORD trong .env.")
+def _send_via_brevo_api(to_email, to_name, subject, html_body, text_body):
+    api_key = getattr(settings, "BREVO_API_KEY", "").strip()
+    sender_email = (getattr(settings, "EMAIL_HOST_USER", "") or "noreply@badmintonhub.vn").strip()
+    payload = {
+        "sender": {"name": "BadmintonHub", "email": sender_email},
+        "to": [{"email": to_email, "name": to_name or to_email}],
+        "subject": subject,
+        "htmlContent": html_body,
+        "textContent": text_body,
+    }
+    req = urllib_request.Request(
+        "https://api.brevo.com/v3/smtp/email",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "accept": "application/json",
+            "content-type": "application/json",
+            "api-key": api_key,
+        },
+        method="POST",
+    )
+    try:
+        with urllib_request.urlopen(req, timeout=15) as resp:
+            if resp.status not in (200, 201, 202):
+                raise RuntimeError(f"Brevo API HTTP {resp.status}")
+    except urllib_error.HTTPError as exc:
+        err_body = exc.read().decode("utf-8", errors="ignore")
+        raise RuntimeError(f"Brevo API loi {exc.code}: {err_body}")
 
+
+def send_otp_email(user, otp_code, purpose):
     expire_minutes = getattr(settings, "OTP_EXPIRE_MINUTES", 10)
     if purpose == "REGISTER":
         subject = "[BadmintonHub] Mã OTP xác thực đăng ký tài khoản"
@@ -27,6 +56,7 @@ def send_otp_email(user, otp_code, purpose):
         f"Trân trọng,\nĐội ngũ hỗ trợ BadmintonHub"
     )
 
+    from_display = getattr(settings, "DEFAULT_FROM_EMAIL", "") or getattr(settings, "EMAIL_HOST_USER", "")
     html_body = f"""
     <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
       <div style="background: #059669; color: #ffffff; padding: 20px 24px;">
@@ -44,7 +74,7 @@ def send_otp_email(user, otp_code, purpose):
         <p style="font-size: 13px; color: #475569;">
           • Mã OTP có hiệu lực trong <strong>{expire_minutes} phút</strong> và chỉ được sử dụng <strong>1 lần</strong>.<br/>
           • Tuyệt đối không chia sẻ mã này cho bất kỳ ai.<br/>
-          • Nếu bạn cần hỗ trợ, vui lòng liên hệ quản trị viên qua email: {settings.DEFAULT_FROM_EMAIL}.
+          • Nếu bạn cần hỗ trợ, vui lòng liên hệ quản trị viên qua email: {from_display}.
         </p>
       </div>
       <div style="background: #f8fafc; padding: 14px 24px; font-size: 12px; color: #64748b; text-align: center;">
@@ -52,6 +82,14 @@ def send_otp_email(user, otp_code, purpose):
       </div>
     </div>
     """
+
+    if getattr(settings, "BREVO_API_KEY", "").strip():
+        _send_via_brevo_api(user.email, user.full_name, subject, html_body, text_body)
+        logger.info("Sent %s OTP email via Brevo API to user_id=%s", purpose, user.user_id)
+        return
+
+    if not settings.EMAIL_HOST_USER or not settings.EMAIL_HOST_PASSWORD:
+        raise RuntimeError("May chu chua cau hinh BREVO_API_KEY hoac Gmail SMTP trong .env.")
 
     msg = EmailMultiAlternatives(
         subject=subject,
@@ -61,4 +99,4 @@ def send_otp_email(user, otp_code, purpose):
     )
     msg.attach_alternative(html_body, "text/html")
     msg.send(fail_silently=False)
-    logger.info("Sent %s OTP email to user_id=%s", purpose, user.user_id)
+    logger.info("Sent %s OTP email via SMTP to user_id=%s", purpose, user.user_id)
