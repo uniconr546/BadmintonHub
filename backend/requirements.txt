@@ -1,0 +1,8 @@
+mssql-django
+Django
+djangorestframework
+djangorestframework-simplejwt
+django-cors-headers
+python-dotenv
+pyodbc
+gunicorn

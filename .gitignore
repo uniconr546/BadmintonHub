@@ -1,0 +1,24 @@
+# Secrets & Environment
+.env
+**/.env
+**/.env.local
+**/.env.production
+
+# Python & Django
+**/.venv/
+**/__pycache__/
+*.py[cod]
+*.bak
+**/logs/
+
+# Next.js & Node
+**/node_modules/
+**/.next/
+**/out/
+
+# Archives & DB binaries
+*.zip
+*.rar
+*.7z
+*.mdf
+*.ldf
