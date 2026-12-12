@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Loader2, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { ErrorState, LoadingState } from "@/components/ui/States";
 import { useToast } from "@/context/ToastContext";
@@ -17,6 +17,7 @@ export default function AdminProductsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [uploadingImg, setUploadingImg] = useState(false);
 
   const [editingProductId, setEditingProductId] = useState<number | null>(null);
   const [prodForm, setProdForm] = useState({
@@ -74,6 +75,24 @@ export default function AdminProductsPage() {
       initial_quantity: "10",
       min_threshold: "5",
     });
+  };
+
+  const handleUploadProductImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingImg(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await api.postForm<{ url: string }>("/uploads/image/", fd);
+      setProdForm((prev) => ({ ...prev, image_url: res.data.url }));
+      toast.success("Tải ảnh sản phẩm lên thành công.");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Tải ảnh thất bại.");
+    } finally {
+      setUploadingImg(false);
+      e.target.value = "";
+    }
   };
 
   const handleSaveProduct = async (e: React.FormEvent) => {
@@ -260,12 +279,33 @@ export default function AdminProductsPage() {
               </div>
             )}
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Đường dẫn ảnh</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Hình ảnh sản phẩm</label>
+              <div className="flex items-center gap-3 mb-2">
+                <div className="w-16 h-16 rounded-xl border border-slate-200 overflow-hidden bg-slate-50 shrink-0">
+                  <img
+                    src={prodForm.image_url || "/images/products/yonex-racket.jpg"}
+                    alt="Xem trước"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <label className="flex-1 cursor-pointer inline-flex items-center justify-center gap-2 h-10 px-3 rounded-xl border border-dashed border-emerald-400 bg-emerald-50/60 text-emerald-700 text-xs font-semibold hover:bg-emerald-50">
+                  {uploadingImg ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                  {uploadingImg ? "Đang tải ảnh..." : "Chọn ảnh từ máy tính"}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    onChange={handleUploadProductImage}
+                    disabled={uploadingImg}
+                    className="hidden"
+                  />
+                </label>
+              </div>
               <input
                 type="text"
                 value={prodForm.image_url}
                 onChange={(e) => setProdForm({ ...prodForm, image_url: e.target.value })}
-                className="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm"
+                placeholder="Hoặc dán đường dẫn ảnh..."
+                className="w-full h-9 px-3 rounded-xl border border-slate-300 text-xs text-slate-600"
               />
             </div>
             <div>
@@ -324,8 +364,17 @@ export default function AdminProductsPage() {
                   {products.map((p) => (
                     <tr key={p.product_id}>
                       <td className="px-4 py-3">
-                        <div className="font-bold text-slate-900">{p.product_name}</div>
-                        <div className="text-xs text-slate-500 line-clamp-1">{p.description}</div>
+                        <div className="flex items-center gap-3">
+                          <img
+                            src={p.image_url || "/images/products/yonex-racket.jpg"}
+                            alt={p.product_name}
+                            className="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0"
+                          />
+                          <div>
+                            <div className="font-bold text-slate-900">{p.product_name}</div>
+                            <div className="text-xs text-slate-500 line-clamp-1">{p.description}</div>
+                          </div>
+                        </div>
                       </td>
                       <td className="px-4 py-3">{p.category_name}</td>
                       <td className="px-4 py-3 font-semibold text-emerald-700">{formatVND(p.price)}</td>

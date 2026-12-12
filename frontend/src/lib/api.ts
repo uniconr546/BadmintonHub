@@ -159,6 +159,110 @@ export async function apiRequest<T>(endpoint: string, options: RequestOptions = 
   return payload;
 }
 
+export async function apiUploadForm<T>(
+  endpoint: string,
+  formData: FormData,
+  auth = true,
+  retryOn401 = true
+): Promise<ApiEnvelope<T>> {
+  const url = endpoint.startsWith("http")
+    ? endpoint
+    : `${API_BASE_URL}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
+
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (auth) {
+    const token = getStoredAccessToken();
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers,
+      body: formData,
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError("Không thể kết nối đến máy chủ Backend.", 0);
+  }
+
+  if (response.status === 401 && auth && retryOn401 && getStoredRefreshToken()) {
+    const newAccess = await tryRefreshAccessToken();
+    if (newAccess) {
+      return apiUploadForm<T>(endpoint, formData, auth, false);
+    }
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("bh:auth-expired"));
+    }
+  }
+
+  let payload: ApiEnvelope<T> | null = null;
+  try {
+    payload = (await response.json()) as ApiEnvelope<T>;
+  } catch {
+    payload = null;
+  }
+
+  if (!response.ok || !payload?.success) {
+    throw new ApiError(
+      payload?.message || `Tải tệp thất bại (HTTP ${response.status}).`,
+      response.status,
+      payload?.errors
+    );
+  }
+  return payload;
+}
+
+export async function apiDownloadFile(
+  endpoint: string,
+  fallbackFilename: string,
+  auth = true,
+  retryOn401 = true
+): Promise<void> {
+  const url = endpoint.startsWith("http")
+    ? endpoint
+    : `${API_BASE_URL}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
+
+  const headers: Record<string, string> = {};
+  if (auth) {
+    const token = getStoredAccessToken();
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(url, { method: "GET", headers, cache: "no-store" });
+  } catch {
+    throw new ApiError("Không thể kết nối đến máy chủ Backend.", 0);
+  }
+
+  if (response.status === 401 && auth && retryOn401 && getStoredRefreshToken()) {
+    const newAccess = await tryRefreshAccessToken();
+    if (newAccess) {
+      return apiDownloadFile(endpoint, fallbackFilename, auth, false);
+    }
+  }
+
+  if (!response.ok) {
+    throw new ApiError(`Không thể tải file (HTTP ${response.status}).`, response.status);
+  }
+
+  const blob = await response.blob();
+  const disposition = response.headers.get("Content-Disposition") || "";
+  const match = disposition.match(/filename="?([^"]+)"?/i);
+  const filename = match?.[1] || fallbackFilename;
+
+  const objectUrl = window.URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(objectUrl);
+}
+
 export const api = {
   get: <T>(endpoint: string, auth = true) => apiRequest<T>(endpoint, { method: "GET", auth }),
   post: <T>(endpoint: string, body?: unknown, auth = true) =>
@@ -168,4 +272,8 @@ export const api = {
   patch: <T>(endpoint: string, body?: unknown, auth = true) =>
     apiRequest<T>(endpoint, { method: "PATCH", body, auth }),
   delete: <T>(endpoint: string, auth = true) => apiRequest<T>(endpoint, { method: "DELETE", auth }),
+  postForm: <T>(endpoint: string, formData: FormData, auth = true) =>
+    apiUploadForm<T>(endpoint, formData, auth),
+  downloadFile: (endpoint: string, fallbackFilename: string, auth = true) =>
+    apiDownloadFile(endpoint, fallbackFilename, auth),
 };

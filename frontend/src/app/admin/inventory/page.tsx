@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, ArrowDownUp, History, Loader2, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, ArrowDownUp, Download, FileSpreadsheet, History, Loader2, SlidersHorizontal, Upload } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { EmptyState, ErrorState, LoadingState, StatusBadge } from "@/components/ui/States";
 import { useAuth } from "@/context/AuthContext";
@@ -22,6 +22,8 @@ export default function AdminInventoryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [excelBusy, setExcelBusy] = useState(false);
+  const [excelError, setExcelError] = useState<string | null>(null);
 
   const [moveForm, setMoveForm] = useState({
     product_id: "",
@@ -75,6 +77,58 @@ export default function AdminInventoryPage() {
       toast.error(err instanceof ApiError ? err.message : "Ghi nhận giao dịch kho thất bại.");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleExportExcel = async () => {
+    setExcelBusy(true);
+    try {
+      const q = lowStockOnly ? "?low_stock=1" : "";
+      await api.downloadFile(`/inventory/export-excel/${q}`, "BaoCao_TonKho_BadmintonHub.xlsx");
+      toast.success("Đã xuất file Excel tồn kho.");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Xuất file Excel thất bại.");
+    } finally {
+      setExcelBusy(false);
+    }
+  };
+
+  const handleDownloadTemplate = async () => {
+    setExcelBusy(true);
+    try {
+      await api.downloadFile("/inventory/import-template/", "Mau_NhapXuatKho_BadmintonHub.xlsx");
+      toast.success("Đã tải file Excel mẫu.");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Không thể tải file mẫu.");
+    } finally {
+      setExcelBusy(false);
+    }
+  };
+
+  const handleImportExcel = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setExcelBusy(true);
+    setExcelError(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await api.postForm<{ processed_count: number; import_count: number; export_count: number }>(
+        "/inventory/import-excel/",
+        fd
+      );
+      toast.success(
+        res.message ||
+          `Đã xử lý ${res.data.processed_count} dòng (${res.data.import_count} nhập, ${res.data.export_count} xuất).`
+      );
+      await loadInventory();
+    } catch (err) {
+      const msg = err instanceof ApiError ? err.message : "Nhập kho từ Excel thất bại.";
+      setExcelError(msg);
+      toast.error("File Excel có lỗi dữ liệu. Vui lòng kiểm tra thông báo bên dưới.");
+    } finally {
+      setExcelBusy(false);
+      e.target.value = "";
     }
   };
 
@@ -134,18 +188,29 @@ export default function AdminInventoryPage() {
           )}
         </div>
 
-        {tab === "stock" && (
-          <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={lowStockOnly}
-              onChange={(e) => setLowStockOnly(e.target.checked)}
-              className="rounded border-slate-300 text-rose-600"
-            />
-            <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
-            Chỉ xem hàng sắp hết ({lowStockCount})
-          </label>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {tab === "stock" && (
+            <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={lowStockOnly}
+                onChange={(e) => setLowStockOnly(e.target.checked)}
+                className="rounded border-slate-300 text-rose-600"
+              />
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
+              Chỉ xem hàng sắp hết ({lowStockCount})
+            </label>
+          )}
+          <button
+            type="button"
+            onClick={handleExportExcel}
+            disabled={excelBusy}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold hover:bg-emerald-100 disabled:opacity-60"
+          >
+            {excelBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+            Xuất Excel tồn kho (.xlsx)
+          </button>
+        </div>
       </div>
 
       {loading && <LoadingState message="Đang tải dữ liệu tồn kho..." />}
@@ -153,6 +218,7 @@ export default function AdminInventoryPage() {
 
       {!loading && !error && tab === "stock" && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+          <div className="space-y-6">
           {/* Import / Export Form */}
           <form
             onSubmit={handleRecordMovement}
@@ -222,6 +288,47 @@ export default function AdminInventoryPage() {
               Lưu giao dịch kho
             </button>
           </form>
+
+          {/* Excel Import Card */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3 shadow-sm">
+            <div className="flex items-center gap-2">
+              <FileSpreadsheet className="w-5 h-5 text-emerald-600" />
+              <h2 className="text-base font-bold text-slate-900">Nhập / Xuất kho bằng Excel</h2>
+            </div>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Tải file mẫu <code className="px-1 py-0.5 bg-slate-100 rounded">.xlsx</code>, điền cột{" "}
+              <strong>ProductID</strong> (hoặc <strong>TenSanPham</strong>),{" "}
+              <strong>LoaiGiaoDich</strong> (<code>Import</code>/<code>Export</code>) và{" "}
+              <strong>SoLuong</strong> rồi tải lên để cập nhật hàng loạt.
+            </p>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={handleDownloadTemplate}
+                disabled={excelBusy}
+                className="w-full h-9 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 text-slate-700 text-xs font-semibold hover:bg-slate-100 disabled:opacity-60"
+              >
+                <Download className="w-3.5 h-3.5" /> Tải file Excel mẫu (.xlsx)
+              </button>
+              <label className="w-full h-10 cursor-pointer inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800">
+                {excelBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                {excelBusy ? "Đang xử lý Excel..." : "Chọn file Excel (.xlsx) để nhập kho"}
+                <input
+                  type="file"
+                  accept=".xlsx"
+                  onChange={handleImportExcel}
+                  disabled={excelBusy}
+                  className="hidden"
+                />
+              </label>
+            </div>
+            {excelError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 whitespace-pre-line">
+                {excelError}
+              </div>
+            )}
+          </div>
+          </div>
 
           {/* Stock Table */}
           <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
