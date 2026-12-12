@@ -3,11 +3,61 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Calendar, Clock, Search, ShieldCheck, ShoppingBag, Sparkles } from "lucide-react";
+import {
+  ArrowRight,
+  Award,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  MapPin,
+  Search,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  Trophy,
+  Users,
+} from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { formatVND, getTodayISO } from "@/lib/format";
 import { EmptyState, ErrorState, LoadingState, StatusBadge } from "@/components/ui/States";
 import type { Court, Product, TimeSlot } from "@/types";
+
+const PROMO_BANNERS = [
+  {
+    badge: "Hệ thống sân chuẩn thi đấu",
+    title: "Sân thảm PVC cao cấp – Ánh sáng chống chói",
+    subtitle:
+      "Trải nghiệm mặt sân tiêu chuẩn với độ bám tối ưu, khoảng cách giữa các sân rộng rãi, hệ thống đèn LED chống lóa giúp bạn thi đấu hết mình.",
+    ctaLabel: "Đặt sân ngay",
+    ctaHref: "/booking",
+    gradient: "from-emerald-700 via-emerald-600 to-teal-700",
+    image: "/images/courts/court-01.jpg",
+    highlight: "16 khung giờ / ngày (06:00 – 22:00)",
+  },
+  {
+    badge: "Đặt lịch thông minh 24/7",
+    title: "Chọn nhiều khung giờ – Thanh toán VietQR minh bạch",
+    subtitle:
+      "Kiểm tra lịch trống tức thì, đặt liên tiếp nhiều khung giờ chỉ trong một lần thao tác và thanh toán nhanh chóng qua mã QR ngân hàng.",
+    ctaLabel: "Xem lịch trống hôm nay",
+    ctaHref: "/booking",
+    gradient: "from-slate-900 via-emerald-900 to-teal-800",
+    image: "/images/courts/court-01.jpg",
+    highlight: "Chống trùng lịch 2 tầng tự động",
+  },
+  {
+    badge: "Cửa hàng chính hãng BadmintonHub",
+    title: "Vợt cầu lông, cầu thi đấu & phụ kiện chính hãng",
+    subtitle:
+      "Đa dạng mẫu mã vợt, giày, quấn cán, cước đan và ống cầu chất lượng cao. Tồn kho đồng bộ thời gian thực, nhận hàng tại sân hoặc giao tận nơi.",
+    ctaLabel: "Khám phá cửa hàng",
+    ctaHref: "/products",
+    gradient: "from-teal-700 via-emerald-700 to-cyan-800",
+    image: "/images/products/yonex-racket.jpg",
+    highlight: "Cam kết chính hãng 100%",
+  },
+];
 
 export default function HomePage() {
   const router = useRouter();
@@ -16,6 +66,7 @@ export default function HomePage() {
   const [timeSlots, setTimeSlots] = useState<TimeSlot[]>([]);
   const [selectedDate, setSelectedDate] = useState<string>(getTodayISO());
   const [selectedSlotId, setSelectedSlotId] = useState<string>("");
+  const [activeBanner, setActiveBanner] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,6 +97,13 @@ export default function HomePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setActiveBanner((prev) => (prev + 1) % PROMO_BANNERS.length);
+    }, 5500);
+    return () => clearInterval(timer);
+  }, []);
+
   const handleQuickSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const params = new URLSearchParams();
@@ -53,6 +111,8 @@ export default function HomePage() {
     if (selectedSlotId) params.set("time_slot_id", selectedSlotId);
     router.push(`/booking?${params.toString()}`);
   };
+
+  const currentBanner = PROMO_BANNERS[activeBanner];
 
   return (
     <div>
@@ -149,6 +209,125 @@ export default function HomePage() {
 
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-14">
+        {/* Promotional Banner Slider + 2 Mini Banners */}
+        <section className="space-y-5">
+          <div
+            className={`relative rounded-3xl overflow-hidden bg-gradient-to-r ${currentBanner.gradient} text-white shadow-md`}
+          >
+            <div className="grid grid-cols-1 lg:grid-cols-12 items-center">
+              <div className="lg:col-span-7 p-7 sm:p-10 space-y-4">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-xs font-semibold text-emerald-50">
+                  <Trophy className="w-3.5 h-3.5" />
+                  {currentBanner.badge}
+                </span>
+                <h2 className="text-2xl sm:text-3xl font-extrabold leading-snug">
+                  {currentBanner.title}
+                </h2>
+                <p className="text-sm sm:text-base text-white/85 leading-relaxed max-w-xl">
+                  {currentBanner.subtitle}
+                </p>
+                <div className="pt-2 flex flex-wrap items-center gap-4">
+                  <Link
+                    href={currentBanner.ctaHref}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-emerald-800 text-sm font-bold hover:bg-emerald-50 transition shadow-sm"
+                  >
+                    {currentBanner.ctaLabel}
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                  <span className="text-xs font-medium text-emerald-100 bg-black/20 px-3 py-1.5 rounded-lg">
+                    {currentBanner.highlight}
+                  </span>
+                </div>
+              </div>
+
+              <div className="lg:col-span-5 h-56 lg:h-80 relative bg-black/15">
+                <img
+                  src={currentBanner.image}
+                  alt={currentBanner.title}
+                  className="w-full h-full object-cover opacity-90"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t lg:bg-gradient-to-r from-black/40 via-transparent to-transparent" />
+              </div>
+            </div>
+
+            {/* Slider Controls */}
+            <button
+              type="button"
+              onClick={() =>
+                setActiveBanner((prev) => (prev - 1 + PROMO_BANNERS.length) % PROMO_BANNERS.length)
+              }
+              aria-label="Banner trước"
+              className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/30 hover:bg-black/50 text-white flex items-center justify-center transition"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveBanner((prev) => (prev + 1) % PROMO_BANNERS.length)}
+              aria-label="Banner tiếp theo"
+              className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/30 hover:bg-black/50 text-white flex items-center justify-center transition"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+
+            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-2">
+              {PROMO_BANNERS.map((_, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setActiveBanner(idx)}
+                  aria-label={`Chuyển đến banner ${idx + 1}`}
+                  className={`h-2 rounded-full transition-all ${
+                    idx === activeBanner ? "w-7 bg-white" : "w-2 bg-white/45 hover:bg-white/75"
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <Link
+              href="/booking"
+              className="group relative rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 p-6 flex items-center justify-between gap-4 hover:shadow-md transition"
+            >
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+                  Dành cho CLB & Nhóm bạn
+                </span>
+                <h3 className="text-lg font-extrabold text-slate-900 mt-1 group-hover:text-emerald-700 transition">
+                  Đặt sân nhóm – Chọn nhiều giờ liền kề
+                </h3>
+                <p className="text-sm text-slate-600 mt-1">
+                  Xem nhanh tình trạng từng sân theo 16 khung giờ từ 06:00 đến 22:00 mỗi ngày.
+                </p>
+              </div>
+              <span className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 group-hover:translate-x-0.5 transition">
+                <ArrowRight className="w-5 h-5" />
+              </span>
+            </Link>
+
+            <Link
+              href="/products"
+              className="group relative rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50 p-6 flex items-center justify-between gap-4 hover:shadow-md transition"
+            >
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-amber-700">
+                  BadmintonHub Store
+                </span>
+                <h3 className="text-lg font-extrabold text-slate-900 mt-1 group-hover:text-amber-700 transition">
+                  Phụ kiện cầu lông chuẩn thi đấu
+                </h3>
+                <p className="text-sm text-slate-600 mt-1">
+                  Vợt, ống cầu, quấn cán, cước đan và phụ kiện chính hãng luôn sẵn hàng tại quầy.
+                </p>
+              </div>
+              <span className="w-10 h-10 rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0 group-hover:translate-x-0.5 transition">
+                <ShoppingBag className="w-5 h-5" />
+              </span>
+            </Link>
+          </div>
+        </section>
+
         {loading && <LoadingState message="Đang tải danh sách sân và sản phẩm từ máy chủ..." />}
         {!loading && error && <ErrorState message={error} onRetry={loadData} />}
 
@@ -291,6 +470,95 @@ export default function HomePage() {
                   ))}
                 </div>
               )}
+            </section>
+
+            {/* Brand Introduction Section */}
+            <section
+              id="gioi-thieu"
+              className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden"
+            >
+              <div className="grid grid-cols-1 lg:grid-cols-12">
+                <div className="lg:col-span-7 p-7 sm:p-10 space-y-5">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">
+                    <Award className="w-3.5 h-3.5" />
+                    Về thương hiệu BadmintonHub
+                  </span>
+                  <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 leading-tight">
+                    Nền tảng kết nối cộng đồng cầu lông hiện đại & chuyên nghiệp
+                  </h2>
+                  <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+                    <strong>BadmintonHub</strong> ra đời với mục tiêu mang đến trải nghiệm chơi cầu lông trọn vẹn nhất:
+                    từ việc tra cứu lịch sân trống theo thời gian thực, đặt sân nhanh không lo trùng lịch, cho đến
+                    mua sắm vợt, cầu và phụ kiện chính hãng ngay trong cùng một hệ thống.
+                  </p>
+                  <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+                    Chúng tôi chú trọng đầu tư hệ thống sân bãi đạt chuẩn, bảng giá minh bạch theo từng khung giờ và
+                    quy trình vận hành số hóa giúp người chơi tiết kiệm tối đa thời gian chờ đợi.
+                  </p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+                      <Users className="w-5 h-5 text-emerald-600 mb-2" />
+                      <div className="text-lg font-extrabold text-slate-900">Tận tâm</div>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Hỗ trợ đặt lịch, đổi lịch & chăm sóc người chơi chu đáo.
+                      </p>
+                    </div>
+                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+                      <ShieldCheck className="w-5 h-5 text-emerald-600 mb-2" />
+                      <div className="text-lg font-extrabold text-slate-900">Minh bạch</div>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Giá theo từng khung giờ rõ ràng, xác nhận thanh toán nhanh.
+                      </p>
+                    </div>
+                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+                      <MapPin className="w-5 h-5 text-emerald-600 mb-2" />
+                      <div className="text-lg font-extrabold text-slate-900">Trọn gói</div>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Kết hợp đặt sân, cửa hàng phụ kiện & quản lý lịch cá nhân.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-5 bg-gradient-to-br from-emerald-600 to-teal-700 p-7 sm:p-10 text-white flex flex-col justify-between gap-6">
+                  <div>
+                    <h3 className="text-lg font-bold text-emerald-50">Cam kết vận hành tại BadmintonHub</h3>
+                    <p className="text-sm text-emerald-100/90 mt-1">
+                      Mọi giao dịch đặt sân và đơn hàng đều được đồng bộ tự động trên hệ thống.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/15">
+                      <div className="text-2xl font-extrabold">06:00 – 22:00</div>
+                      <div className="text-xs text-emerald-100 mt-1">Hoạt động liên tục mỗi ngày</div>
+                    </div>
+                    <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/15">
+                      <div className="text-2xl font-extrabold">16 khung giờ</div>
+                      <div className="text-xs text-emerald-100 mt-1">Linh hoạt giờ thường & giờ vàng</div>
+                    </div>
+                    <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/15">
+                      <div className="text-2xl font-extrabold">VietQR 24/7</div>
+                      <div className="text-xs text-emerald-100 mt-1">Thanh toán tiện lợi, rõ ràng</div>
+                    </div>
+                    <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/15">
+                      <div className="text-2xl font-extrabold">100%</div>
+                      <div className="text-xs text-emerald-100 mt-1">Phụ kiện cầu lông chính hãng</div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-3">
+                    <Link
+                      href="/booking"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-emerald-700 text-sm font-bold hover:bg-emerald-50 transition"
+                    >
+                      Trải nghiệm đặt sân
+                      <ArrowRight className="w-4 h-4" />
+                    </Link>
+                  </div>
+                </div>
+              </div>
             </section>
 
             {/* Value Props */}
