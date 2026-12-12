@@ -53,7 +53,7 @@ export const metadata: Metadata = {
     images: ["/images/courts/court-01.jpg"],
   },
   verification: {
-    google: process.env. <meta name="google-site-verification" content="NMcGszFfHnFkJDlISBjQ7RNWOt3I56DAcAeyxbVFV0E" />|| undefined,
+    google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || "NMcGszFfHnFkJDlISBjQ7RNWOt3I56DAcAeyxbVFV0E",
   },
   robots: {
     index: true,
